@@ -386,28 +386,7 @@ namespace IsoRim
                 b = t;
             }
             Vector3 seg = (b - a) * r.stretch;
-            if (seg.sqrMagnitude < 0.0001f)
-            {
-                return false;
-            }
-            Vector3 view = Quaternion.Euler(View3D.Pitch, View3D.Yaw, 0f) * Vector3.forward;
-            Vector3 w = Vector3.Cross(seg, view);
-            if (w.sqrMagnitude < 0.000001f)
-            {
-                w = Vector3.Cross(seg, Vector3.up);
-            }
-            w = w.normalized * r.width;
-            if (Vector3.Dot(Vector3.Cross(seg, w), view) > 0f)
-            {
-                w = -w;   // the strip's face toward the camera
-            }
-            Vector3 mid = (a + b) * 0.5f;
-            m = Matrix4x4.identity;
-            m.SetColumn(0, new Vector4(w.x, w.y / s, w.z, 0f));
-            m.SetColumn(1, new Vector4(0f, 1f, 0f, 0f));
-            m.SetColumn(2, new Vector4(seg.x, seg.y / s, seg.z, 0f));
-            m.SetColumn(3, new Vector4(mid.x, mid.y / s, mid.z, 1f));
-            return true;
+            return View3D.FacingStrip((a + b) * 0.5f, seg, r.width, out m);   // (false: the ends meet)
         }
 
         // A raised line mote: drawn by the game, its matrix replaced (Tilt); a beam (Beams.IsBeamMote, Api 33) is drawn as

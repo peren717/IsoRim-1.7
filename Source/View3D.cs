@@ -1799,5 +1799,35 @@ namespace IsoRim
         {
             return Matrix4x4.Translate(new Vector3(0f, height / Squash, 0f));
         }
+
+        // A flat plane (MeshPool.plane10: x across, z along) laid as a strip from mid - seg/2 to mid + seg/2 (true space), width
+        // cells wide, its face turned to the camera (its width square to the line of sight): the matrix in drawn space (the height
+        // squashed), before stacked floors. False if the strip is shorter than a hundredth of a cell. Raised line motes and beams
+        // (FloorSprays) and ropes (Ropes).
+        public static bool FacingStrip(Vector3 mid, Vector3 seg, float width, out Matrix4x4 m)
+        {
+            m = Matrix4x4.identity;
+            if (seg.sqrMagnitude < 0.0001f)
+            {
+                return false;
+            }
+            float s = Squash;
+            Vector3 view = Quaternion.Euler(Pitch, Yaw, 0f) * Vector3.forward;
+            Vector3 w = Vector3.Cross(seg, view);
+            if (w.sqrMagnitude < 0.000001f)
+            {
+                w = Vector3.Cross(seg, Vector3.up);
+            }
+            w = w.normalized * width;
+            if (Vector3.Dot(Vector3.Cross(seg, w), view) > 0f)
+            {
+                w = -w;   // the strip's face toward the camera
+            }
+            m.SetColumn(0, new Vector4(w.x, w.y / s, w.z, 0f));
+            m.SetColumn(1, new Vector4(0f, 1f, 0f, 0f));
+            m.SetColumn(2, new Vector4(seg.x, seg.y / s, seg.z, 0f));
+            m.SetColumn(3, new Vector4(mid.x, mid.y / s, mid.z, 1f));
+            return true;
+        }
     }
 }

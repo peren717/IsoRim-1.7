@@ -255,6 +255,8 @@ namespace IsoRim
             // Selected: its selection ring round the body model as posed (SelectionRings), on the ground or the bed or deck it lies on.
             SelectionRings.NoteBox(pawn, position, yaw, ground - lift - flight, bodyPose * sized * bodyTurn,
                 new Vector3(body.minX, 0f, body.minZ), new Vector3(body.maxX, body.maxY, body.maxZ));
+            // On a rope or holding one: where its rope is tied, through its pose (Ropes).
+            Ropes.NoteFigure(pawn, position, yaw, bodyPose * sized, Ropes.OnAnimal(def, body), Ropes.EndKind.Animal);
             // body, legs and wings lit by smooth normals while the setting is on (SmoothFigures; mechanoids stay flat)
             bool partWas = DynamicModels.AnimalPart;
             bool texWas = DynamicModels.SmoothTextured;
@@ -373,6 +375,23 @@ namespace IsoRim
                 return false;
             }
             height = entry.def.legLength * entry.def.scale * SizeOf(pawn) + Hover.Current(pawn);
+            return true;
+        }
+
+        // How high an animal model's rope point is now (Ropes.OnAnimal through its size, hovering: Api 32), cells over its floor;
+        // only standing on its own feet, as MouthHeight. For a rope on an animal no drawer posed this frame (Ropes: another mod's
+        // figure drawer, outside the view). False otherwise or without a model.
+        internal static bool RopeHeight(Pawn pawn, out float height)
+        {
+            height = 0f;
+            float mouth;
+            ModelEntry entry;
+            if (!MouthHeight(pawn, out mouth) || !ModelLibrary.TryGet(pawn.def, out entry))
+            {
+                return false;
+            }
+            Model body = Corpses.Body(pawn, entry.Pick(pawn));
+            height = Ropes.OnAnimal(entry.def, body).y * entry.def.scale * SizeOf(pawn) + Hover.Current(pawn);
             return true;
         }
 

@@ -437,6 +437,7 @@ namespace IsoRim
             overlaysWere.Clear();
             overlaysWere.AddRange(overlays);
             Cards.BeginPhoto();
+            Ropes.BeginPhoto();
             FireFx.BeginPhoto();
             clones = 0;
             draws = 0;

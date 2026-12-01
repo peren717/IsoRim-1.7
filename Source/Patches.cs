@@ -854,6 +854,21 @@ namespace IsoRim
                 Log.Error("[IsoRim] Could not hook the draws for photos (Api.CaptureView): " + e);
             }
 
+            // Ropes (an animal led on a rope, tied at a caravan packing spot): a straight line in the air between the two
+            // attachment points (Ropes). Fails soft: the game's flat line stays.
+            try
+            {
+                Ropes.Patch(harmony);
+                if (Ropes.Hooked)
+                {
+                    hooked.Add("Ropes (rope lines in 3D)");
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Error("[IsoRim] Could not hook ropes in 3D (the game's flat rope stays): " + e);
+            }
+
             // Beams and streams drawn in 3D from one end to the other, on one floor and between stacked floors (FloorSprays).
             try
             {
@@ -1358,6 +1373,7 @@ namespace IsoRim
         {
             View3D.NewGame();
             TargetBox.Reset();
+            Ropes.Reset();   // (no pawn of the last game kept)
         }
 
         public static void RootUpdate_Postfix()
@@ -2434,8 +2450,9 @@ namespace IsoRim
             {
                 IsoRimSettings st = IsoRimMod.Settings;
                 Pawn pawn = pawnOfRenderer != null ? pawnOfRenderer(__instance) : null;
-                float spriteHeight = 1.5f;
+                float spriteHeight = PersonCardHeight;
                 Cards.Drawn(pawn);   // not a card this frame unless stood up below (Api.IsCard)
+                Ropes.Drawn(pawn);   // no rope point until a drawer notes one below (Ropes)
 
                 if (pawn != null && pawn == FirstPerson.ViewingPawn)
                 {
@@ -2508,14 +2525,7 @@ namespace IsoRim
                         return true;
                     }
 
-                    if (!pawn.RaceProps.Humanlike && pawn.ageTracker != null)
-                    {
-                        PawnKindLifeStage stage = pawn.ageTracker.CurKindLifeStage;
-                        if (stage != null && stage.bodyGraphicData != null)
-                        {
-                            spriteHeight = stage.bodyGraphicData.drawSize.y;
-                        }
-                    }
+                    spriteHeight = CardHeight(pawn);
                 }
 
                 if (!st.uprightPawns)
@@ -2526,9 +2536,8 @@ namespace IsoRim
                 // The feet are where the bottom of the sprite's figure is on the flat sprite. The
                 // sprite is stood up about that point, then slid so the feet come down on the
                 // side of the pawn's spot nearest the camera, whichever way the camera faces.
-                Vector3 pivot = __0;
-                pivot.z -= spriteHeight * st.feetOffset;
-                Vector3 feet = __0 - View3D.GroundForward * (spriteHeight * st.feetOffset);
+                Vector3 pivot = CardPivot(__0, spriteHeight);
+                Vector3 feet = CardFeet(pawn, __0, spriteHeight);
                 pawnLift = 0f;
                 Vector3 onSeat = __0;
                 Poses.Seat seat;
@@ -2536,7 +2545,7 @@ namespace IsoRim
                 {
                     // Sitting (Poses): stood on the seat in the middle of its cell (not slid toward the camera), with the
                     // game's shift up the screen taken back out.
-                    Vector3 standingFeet = onSeat - View3D.GroundForward * (spriteHeight * st.feetOffset);
+                    Vector3 standingFeet = CardFeet(pawn, onSeat, spriteHeight);
                     feet = Vector3.Lerp(standingFeet, onSeat, seat.amount);
                     pawnLift = seat.Lift;
                 }
@@ -2553,7 +2562,7 @@ namespace IsoRim
                 {
                     pawnLift += skyLift;   // a flying animal arriving or leaving, at its height on the skyfaller's path
                 }
-                DrawHook.xform =Matrix4x4.Translate(new Vector3(feet.x - pivot.x, 0f, feet.z - pivot.z)) * View3D.UprightMatrix(pivot);
+                DrawHook.xform = CardPlacing(pivot, feet);
                 if (pawnLift > 0f)
                 {
                     DrawHook.xform = View3D.LiftMatrix(pawnLift) * DrawHook.xform;
@@ -2571,7 +2580,7 @@ namespace IsoRim
                 pawnUpright = true;
                 uprightPawn = pawn;
                 pawnFeet = feet;
-                pawnSize = spriteHeight / 1.5f;
+                pawnSize = spriteHeight / PersonCardHeight;
                 cardAiming = pawn != null && CardAim(pawn, __2, out cardAimGame, out cardAimSeen);
                 Cards.Upright(pawn);   // where its card stands this frame (Api.DrawOnCard)
             }
@@ -2581,7 +2590,24 @@ namespace IsoRim
             DrawHook.billboard = false;
                 Log.ErrorOnce("[IsoRim] Standing a pawn upright failed: " + e, 93611012);
             }
+            if (pawnUpright)
+            {
+                Ropes.NoteCard(uprightPawn, __0, DrawHook.xform);   // on a rope or holding one: the middle of its card (Ropes; never throws)
+            }
             return true;
+        }
+
+        // A standing pawn's 2D card (RenderPawnAt_Prefix; its height CardHeight, its feet CardFeet): where it is hinged (the feet on
+        // the flat sprite, feetOffset of its height below the middle) and its stand-up placing.
+        internal static Vector3 CardPivot(Vector3 drawLoc, float spriteHeight)
+        {
+            drawLoc.z -= spriteHeight * IsoRimMod.Settings.feetOffset;
+            return drawLoc;
+        }
+
+        internal static Matrix4x4 CardPlacing(Vector3 pivot, Vector3 feet)
+        {
+            return Matrix4x4.Translate(new Vector3(feet.x - pivot.x, 0f, feet.z - pivot.z)) * View3D.UprightMatrix(pivot);
         }
 
         public static bool DrawAimPie_Prefix(Thing shooter, LocalTargetInfo target, int degreesWide)
@@ -3177,11 +3203,14 @@ namespace IsoRim
 
         private static readonly Stack<PawnDrawState> nestedDraws = new Stack<PawnDrawState>();
 
+        // A person's card: the game's person sprite (its body mesh, MeshPool.HumanlikeBodyWidth: square), cells.
+        internal const float PersonCardHeight = MeshPool.HumanlikeBodyWidth;
+
         // How tall a pawn's upright card is (its sprite's draw height; people 1.5), and where its feet stand: the bottom of
         // the sprite's figure, slid to the side of the pawn's spot nearest the camera whichever way the camera faces.
         internal static float CardHeight(Pawn pawn)
         {
-            float spriteHeight = 1.5f;
+            float spriteHeight = PersonCardHeight;
             if (pawn != null && pawn.RaceProps != null && !pawn.RaceProps.Humanlike && pawn.ageTracker != null)
             {
                 PawnKindLifeStage stage = pawn.ageTracker.CurKindLifeStage;

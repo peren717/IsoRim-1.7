@@ -414,7 +414,7 @@ namespace IsoRim
         private const float FigureHeight = 1.12f; // top of the head of a figure of size 1
         private const float CarryReach = 0.24f;   // a carried thing's middle, in front of the figure
         private const float CarryHeight = 0.36f;  // and the height of its bottom
-        private const float HandY = 0.46f;        // where the hands are on the figure (a held weapon, a work tool)
+        internal const float HandY = 0.46f;       // where the hands are on the figure (a held weapon, a work tool, a rope: Ropes)
 
         // In a bed, how far the head lies from the middle of the sleeper's cell, toward the bed's head end, as the game draws it
         // (PawnRenderer.GetBodyPos): the body goes back from the cell by the head offset plus the body type's bedOffset and the
@@ -899,8 +899,7 @@ namespace IsoRim
             if (workTool != null)
             {
                 // The tool is placed in the figure's own space, so it leans and dips with it.
-                Matrix4x4 hands = seated ? whole * Matrix4x4.Translate(new Vector3(0f, -(1f - squash) * HandY, 0f)) : crouched ? Poses.CrouchHands(whole, crouch, false) : whole;
-                hands = AlienHands(look, hands);
+                Matrix4x4 hands = HandsPlace(look, whole, seated, squash, crouched, crouch, false);
                 DynamicModels.DrawLocal(workTool, at, yaw, hands * workLocal, Color.white, "Wood");
             }
 
@@ -918,8 +917,9 @@ namespace IsoRim
             }
             if (standing)
             {
-                Matrix4x4 hands = seated ? whole * Matrix4x4.Translate(new Vector3(0f, -(1f - squash) * HandY, 0f)) : crouched ? Poses.CrouchHands(whole, crouch, FigureWeapons.AimOf(pawn, neverAim, out _, out _)) : whole;   // (crouching, Api 45: aimed from the lowered shoulder)
-                hands = AlienHands(look, hands);
+                bool shoulder = !seated && crouched && FigureWeapons.AimOf(pawn, neverAim, out _, out _);   // (crouching, Api 45: aimed from the lowered shoulder)
+                Matrix4x4 hands = HandsPlace(look, whole, seated, squash, crouched, crouch, shoulder);
+                Ropes.NoteFigure(pawn, at, yaw, hands, Ropes.OnPerson, Ropes.EndKind.Person);   // holding a rope or on one: at the hands (Ropes)
                 Model upper = look.upper;
                 FigureWeapons.Draw(pawn, neverAim, drawLoc, at, yaw, hands, size, upper.halfDepth * look.bodyScale.z,
                     Mathf.Max(-upper.minX, upper.maxX) * look.bodyScale.x);
@@ -985,8 +985,7 @@ namespace IsoRim
                 float yawOn = aiming && att.a.facing != AttachFacing.Host ? aimDrawn : att.yaw;
                 Vector3 atOn = new Vector3(att.at.x, sits ? onHost.Lift : Attachments.Feet(att.a.pose, att.at.y, size, Attachments.Hips * look.bodyScale.y), att.at.z);
                 Matrix4x4 wholeOn = Matrix4x4.Scale(new Vector3(size, size, size));
-                Matrix4x4 handsOn = sits ? wholeOn * Matrix4x4.Translate(new Vector3(0f, -(1f - onHost.Squash) * HandY, 0f)) : wholeOn;
-                handsOn = AlienHands(look, handsOn);
+                Matrix4x4 handsOn = HandsPlace(look, wholeOn, sits, onHost.Squash, false, default(Poses.Crouch), false);
                 Rand.PushState();
                 try
                 {
@@ -1017,8 +1016,7 @@ namespace IsoRim
             Vector3 at = new Vector3(drawLoc.x, (seated ? seat.Lift : 0f) + lift, drawLoc.z);
             Matrix4x4 whole = pose * Matrix4x4.Scale(new Vector3(size, size, size));
             float squash = seated ? seat.Squash : 1f;
-            Matrix4x4 hands = seated ? whole * Matrix4x4.Translate(new Vector3(0f, -(1f - squash) * HandY, 0f)) : crouched ? Poses.CrouchHands(whole, crouch, aiming) : whole;
-            hands = AlienHands(look, hands);
+            Matrix4x4 hands = HandsPlace(look, whole, seated, squash, crouched, crouch, aiming);
             Model upper = look.upper;
             // (it may run in a game tick, for a shot's flash: whatever the game's drawing code rolls stays out of the game's
             // random numbers)
@@ -1058,6 +1056,18 @@ namespace IsoRim
         // from the mouth (IngestBits). False if it is not drawn as a figure or lies anywhere else (the ground, a couch).
         internal static bool MouthHeight(Pawn pawn, out float height)
         {
+            return PointHeight(pawn, false, out height);
+        }
+
+        // The same for its hands, placed as Draw places them (People.HandY through the hand placing: seated, crouching, on a host,
+        // a race's hand anchors); false lying anywhere. For a rope held or tied on a figure no drawer posed this frame (Ropes).
+        internal static bool HandHeight(Pawn pawn, out float height)
+        {
+            return PointHeight(pawn, true, out height);
+        }
+
+        private static bool PointHeight(Pawn pawn, bool hands, out float height)
+        {
             height = 0f;
             if (pawn == null || !pawn.Spawned || pawn.Dead || pawn.story == null || !FigureRace(pawn) || Hidden(pawn) || !Corpses.ShownAsModel(pawn)
                 || Statues.Colour(pawn).HasValue)
@@ -1082,13 +1092,13 @@ namespace IsoRim
                 Poses.Seat onHost;
                 bool sits = AttachedSeat(att, out onHost);
                 float feet = sits ? onHost.Lift : Attachments.Feet(att.a.pose, att.at.y, size, Attachments.Hips * look.bodyScale.y);
-                height = feet + MouthOn(look, size, sits ? onHost.Squash : 1f, Matrix4x4.identity);
+                height = feet + (hands ? HandsOn(look, size, Matrix4x4.identity, sits, onHost.Squash, null) : MouthOn(look, size, sits ? onHost.Squash : 1f, Matrix4x4.identity));
                 return true;
             }
             if (pawn.GetPosture() != PawnPosture.Standing)
             {
                 Building_Bed bed = pawn.CurrentBed();
-                if (bed == null)
+                if (bed == null || hands)
                 {
                     return false;
                 }
@@ -1099,7 +1109,7 @@ namespace IsoRim
             Poses.Seat seat;
             if (lift <= 0f && Poses.Seated(pawn, ref drawLoc, out seat))
             {
-                height = seat.Lift + MouthOn(look, size, seat.Squash, Matrix4x4.identity);
+                height = seat.Lift + (hands ? HandsOn(look, size, Matrix4x4.identity, true, seat.Squash, null) : MouthOn(look, size, seat.Squash, Matrix4x4.identity));
                 return true;
             }
             Poses.Crouch crouch;
@@ -1109,11 +1119,29 @@ namespace IsoRim
                 {
                     return false;
                 }
-                height = MouthOn(look, size, crouch.BodySquash, Poses.CrouchLean(crouch));
+                height = hands ? HandsOn(look, size, Poses.CrouchLean(crouch), false, 1f, crouch) : MouthOn(look, size, crouch.BodySquash, Poses.CrouchLean(crouch));
                 return true;
             }
-            height = lift + MouthOn(look, size, 1f, Matrix4x4.identity);
+            // (swimming: the hands go down with the figure, sunk by the drawer's own depth: SwimDepth)
+            height = lift + (hands ? HandsOn(look, size, Matrix4x4.identity, false, 1f, null) - SwimDepth(pawn) : MouthOn(look, size, 1f, Matrix4x4.identity));
             return true;
+        }
+
+        // The hands' height over the figure's feet, placed as Draw places them (HandsPlace).
+        private static float HandsOn(Look look, float size, Matrix4x4 pose, bool seated, float squash, Poses.Crouch? crouch)
+        {
+            Matrix4x4 whole = pose * Matrix4x4.Scale(new Vector3(size, size, size));
+            Matrix4x4 hands = HandsPlace(look, whole, seated, squash, crouch.HasValue, crouch ?? default(Poses.Crouch), false);
+            return hands.MultiplyPoint3x4(new Vector3(0f, HandY, 0f)).y;
+        }
+
+        // THE hand placing of a figure (what it holds, its work tool, a rope: People.HandY up it): seated (or sitting on a host),
+        // the body squashed by squash under the hands; crouching (Api 45), Poses.CrouchHands (atShoulder: a weapon aimed from the
+        // lowered shoulder); else the whole figure. With a race's hand anchors (AlienHands).
+        private static Matrix4x4 HandsPlace(Look look, Matrix4x4 whole, bool seated, float squash, bool crouched, Poses.Crouch crouch, bool atShoulder)
+        {
+            Matrix4x4 hands = seated ? whole * Matrix4x4.Translate(new Vector3(0f, -(1f - squash) * HandY, 0f)) : crouched ? Poses.CrouchHands(whole, crouch, atShoulder) : whole;
+            return AlienHands(look, hands);
         }
 
         // The mouth's height over the figure's feet, placed as Draw places the head (the body squashed under it, posed).
