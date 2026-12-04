@@ -9992,6 +9992,22 @@
     <builtFor>(3, 5)</builtFor>
   </IsoRim.ModelDef>
 
+  <!-- AncientPipes (Core ruins pipe pile, Graphic_Random A/B/C; 2026-12-04): one model per sprite variant, in the sprites'
+       name order, so each pile shows the layout of its own sprite (the game and <models> both pick by thing ID).
+       A two pipes side by side and C three pipes are on the ground; in B the top pipe rests across the lower one.
+       Models\ruin_pipe_pile.mtl (pipepile_* fixed colours; stuffless def). -->
+  <IsoRim.ModelDef>
+    <defName>R3D_AncientPipes</defName>
+    <thingDef>AncientPipes</thingDef>
+    <models>
+      <li>Models/ruin_pipe_pile_a.obj</li>
+      <li>Models/ruin_pipe_pile_b.obj</li>
+      <li>Models/ruin_pipe_pile_c.obj</li>
+    </models>
+    <surfaceHeight>0.00</surfaceHeight>
+    <builtFor>(1, 1)</builtFor>
+  </IsoRim.ModelDef>
+
   <!-- Odyssey clutter O2, ancient interior fittings (Odyssey Things/Building/Ancient defs and their Core Ruins
        counterparts used by the ancient prefabs; 2026-10-17, Blender block-out v1): one model per def, close to the vanilla
        sprite, Models\odyclutter.mtl (oc_* fixed colours, glow_oc_* for the emergency light lenses; stuffless defs, no

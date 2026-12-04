@@ -1,0 +1,16 @@
+# IsoRim ancient pipes pile (Core AncientPipes, 2026-12-04): fixed colours sampled from the vanilla sprites
+# (Things/Building/Ruins/AncientPipes A/B/C), lifted ~1.07x for the 3D shading. Stuffless def: no stuff* materials.
+newmtl pipepile_rust
+Kd 0.50 0.27 0.22
+map_Kd IsoRim/Swatches/Metal
+newmtl pipepile_collar
+Kd 0.43 0.23 0.19
+map_Kd IsoRim/Swatches/Metal
+newmtl pipepile_rim
+Kd 0.33 0.17 0.14
+map_Kd IsoRim/Swatches/Metal
+newmtl pipepile_bore
+Kd 0.17 0.11 0.10
+newmtl pipepile_debris
+Kd 0.40 0.28 0.24
+map_Kd IsoRim/Swatches/Metal
