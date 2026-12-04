@@ -153,7 +153,7 @@ namespace IsoRim
 
         // Matching by name: every building or item whose defName has one of these as a whole word or
         // run of words (ignoring case, plural allowed; see ModelLibrary.NameMatches) and that has no entry of its own or of its category. Used for the wrecks and junk
-        // that other content scatters over maps, whose exact names vary.
+        // that other content scatters over maps, whose exact names vary. Skips a linked thing unless made for runs (ModelLibrary.GuessSkips).
         public List<string> match;
         public Vector2 builtFor = Vector2.zero; // the footprint (x, z) in cells the model was built for; it is stretched to the thing's real size
         public string topModel;             // turrets: the gun that turns, drawn every frame
@@ -1383,6 +1383,34 @@ namespace IsoRim
             }
         }
 
+        // The guessed bindings (thingCategory, match, fallback) leave out a thing whose graphic joins its neighbours (the
+        // game's own GraphicData.Linked: conduits, fences, pipes), unless the ModelDef is made for runs (alongRun: turned
+        // along its row; linked: a post plus an arm toward each neighbour; shape Tube, Api 58: joins as the linked art does).
+        // Odyssey's linked AncientPipe took the 3-cell ruin pipe by name and drew it squeezed into every cell, a row of small
+        // boxes. Explicit bindings are not asked.
+        internal static bool GuessSkips(ModelDef md, ThingDef thing)
+        {
+            bool madeForRuns = md.alongRun || md.linked || md.shape == ModelShape.Tube;
+            return thing.graphicData != null && thing.graphicData.Linked && !madeForRuns;
+        }
+
+        // The <match> name part of md that binds thing by name (the name pass and the harness's model sweep); null if none.
+        internal static string MatchPart(ModelDef md, ThingDef thing)
+        {
+            if (md.match == null || thing.defName == null || GuessSkips(md, thing))
+            {
+                return null;
+            }
+            for (int k = 0; k < md.match.Count; k++)
+            {
+                if (NameMatches(thing.defName, md.match[k]))
+                {
+                    return md.match[k];
+                }
+            }
+            return null;
+        }
+
         // The byPath key of a model file: its full path. A path the system cannot resolve stays as given (LoadFile then fails to
         // read it, as before).
         internal static string CacheKey(string path)
@@ -1821,7 +1849,8 @@ namespace IsoRim
                 ModelEntry entry = null;
                 foreach (ThingDef thing in DefDatabase<ThingDef>.AllDefs)
                 {
-                    if (thing.thingCategories == null || !thing.thingCategories.Contains(category) || byThing.ContainsKey(thing))
+                    if (thing.thingCategories == null || !thing.thingCategories.Contains(category) || byThing.ContainsKey(thing)
+                        || GuessSkips(md, thing))
                     {
                         continue;
                     }
@@ -1850,14 +1879,7 @@ namespace IsoRim
                     {
                         continue;
                     }
-                    string hit = null;
-                    for (int k = 0; k < md.match.Count && hit == null; k++)
-                    {
-                        if (NameMatches(thing.defName, md.match[k]))
-                        {
-                            hit = md.match[k];
-                        }
-                    }
+                    string hit = MatchPart(md, thing);
                     if (hit == null)
                     {
                         continue;
@@ -1882,7 +1904,8 @@ namespace IsoRim
                 ModelEntry entry = null;
                 foreach (ThingDef thing in DefDatabase<ThingDef>.AllDefs)
                 {
-                    if (thing.category != ThingCategory.Plant || thing.plant == null || thing.plant.IsTree || byThing.ContainsKey(thing))
+                    if (thing.category != ThingCategory.Plant || thing.plant == null || thing.plant.IsTree || byThing.ContainsKey(thing)
+                        || GuessSkips(md, thing))
                     {
                         continue;
                     }

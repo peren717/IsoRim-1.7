@@ -101,7 +101,9 @@ their `stuff*` faces take the colour of the main material in their cost list (st
 match, in this order: `thingDef`, model rules (a pack's code names the ModelDef, Api 42; see "Models by rule" below),
 `graphicPath` (every thing drawn with that texture path), `thingCategory`, `match` (words
 of the defName), `fallback`. With two `thingDef` entries for one thing, the def loaded later wins: load your pack after the
-mod that already has one.
+mod that already has one. `thingCategory`, `match` and `fallback` skip a thing whose graphic links to its neighbours
+(`linkType`: conduits, fences, linked pipes) unless the entry is made for runs (`alongRun`, `linked` or `shape` Tube);
+bind such a thing with `thingDef` (or a model rule or `graphicPath`).
 
 Common fields:
 

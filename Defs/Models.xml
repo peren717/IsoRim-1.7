@@ -39,6 +39,7 @@
                                               A style def (<style>) has only the boards it lists itself.
        <match><li>Wreck</li></match> in place of <thingDef> covers every building or item whose
        name has one of these as a whole word (Car: AncientCar, not AncientCardboardBox) and that has no entry of its own (first match wins).
+       A thing whose art links to its neighbours (conduits, fences) is skipped unless the entry is made for runs (alongRun, linked, shape Tube).
        <fallback>SmallPlants</fallback> in place of <thingDef> covers every plant that is
        not a tree and has no entry of its own.
        Animals (<animal>true</animal>, <thingDef> is the animal's race): <model> is the body,
@@ -2847,7 +2848,6 @@
     <match>
       <li>Pipeline</li>
       <li>PipeSection</li>
-      <li>AncientPipe</li>
     </match>
     <model>Models/ruin_pipe.obj</model>
     <surfaceHeight>0.00</surfaceHeight>

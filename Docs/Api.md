@@ -3456,7 +3456,7 @@ mods' things.
 | `thingDef` | The ThingDef drawn with this model. A later def for the same thing wins (DefDatabase order). |
 | (model rules, 42) | Not a field: an addon's `Api.AddModelRule` names this ModelDef for things with no `thingDef` entry, bound as if `thingDef` named them; after `thingDef`, before `graphicPath` (part 27). |
 | `graphicPath` (16) | Every thing whose `graphicData.texPath` is this, unless it has its own entry. |
-| `thingCategory`, `match`, `fallback` | Every thing of a category; things whose defName contains one of the words; `SmallPlants`. |
+| `thingCategory`, `match`, `fallback` | Every thing of a category; things whose defName contains one of the words; `SmallPlants`. All three skip a thing whose graphic links to its neighbours (`linkType`) unless the model is made for runs (`alongRun`, `linked` or `shape` Tube). |
 | `model` / `models` | The OBJ path, relative to the root folder of the mod that holds the ModelDef; several: each thing picks one. |
 | `builtFor` | The footprint (x, z cells) the model was built for; it is stretched to the thing's size (and turned when the long sides differ). |
 | `scale`, `offset`, `rotation`, `rotationByFacing` (6), `ignoreRotation` | Placing in model space: `world = thing centre + R(yaw)·(local ∘ fit + offset)`, yaw = the thing's rotation + `rotation` + `rotationByFacing[facing]`. The model faces north (+z). |

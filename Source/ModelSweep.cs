@@ -87,8 +87,8 @@ namespace IsoRim
                 bool nameScope = (how == null || how.StartsWith("match:")) && def.category != ThingCategory.Plant;
                 if (nameScope)
                 {
-                    oldMatch = FirstMatch(modelDefs, def.defName, true);
-                    newMatch = FirstMatch(modelDefs, def.defName, false);
+                    oldMatch = FirstMatch(modelDefs, def, true);
+                    newMatch = FirstMatch(modelDefs, def, false);
                 }
 
                 List<string> flags = new List<string>();
@@ -237,8 +237,10 @@ namespace IsoRim
             }
         }
 
-        // The first name entry whose <match> list names this defName (same order as ModelLibrary).
-        private static string FirstMatch(List<ModelDef> all, string defName, bool substring)
+        // The first name entry whose <match> list names this def (same order as ModelLibrary): the current rule
+        // (ModelLibrary.MatchPart), or the old substring rule with the same linked-graphic guard, so NAME_CHANGED stays about
+        // the word rule.
+        private static string FirstMatch(List<ModelDef> all, ThingDef def, bool substring)
         {
             for (int i = 0; i < all.Count; i++)
             {
@@ -247,13 +249,23 @@ namespace IsoRim
                 {
                     continue;
                 }
+                if (!substring)
+                {
+                    string part = ModelLibrary.MatchPart(md, def);
+                    if (part != null)
+                    {
+                        return md.defName + ":" + part;
+                    }
+                    continue;
+                }
+                if (ModelLibrary.GuessSkips(md, def))
+                {
+                    continue;
+                }
                 for (int k = 0; k < md.match.Count; k++)
                 {
                     string part = md.match[k];
-                    bool hit = substring
-                        ? !part.NullOrEmpty() && defName.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0
-                        : ModelLibrary.NameMatches(defName, part);
-                    if (hit)
+                    if (!part.NullOrEmpty() && def.defName.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         return md.defName + ":" + part;
                     }

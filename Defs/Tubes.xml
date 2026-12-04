@@ -16,4 +16,12 @@
     <groundShadow>false</groundShadow>
   </IsoRim.ModelDef>
 
+  <!-- Odyssey's ancient pipe: thickness and colour read from its own atlas, as for the conduits. -->
+  <IsoRim.ModelDef>
+    <defName>R3D_AncientPipe</defName>
+    <thingDef>AncientPipe</thingDef>
+    <shape>Tube</shape>
+    <groundShadow>false</groundShadow>
+  </IsoRim.ModelDef>
+
 </Defs>
